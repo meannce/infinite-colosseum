@@ -1,0 +1,1783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>░ c o l o s s e u m ░</title>
+  <meta name="description" content="⌖ ▓▒░ 00:∞ ░▒▓ ⏣ ∅ ⧗" />
+  <meta name="theme-color" content="#071010" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="∞" />
+  <meta property="og:title" content="░ c o l o s s e u m ░" />
+  <meta property="og:description" content="⌖ ▓▒░ 00:∞ ░▒▓ ⏣ ∅ ⧗" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="░ c o l o s s e u m ░" />
+  <meta name="twitter:description" content="⌖ ▓▒░ 00:∞ ░▒▓ ⏣ ∅ ⧗" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23071010'/%3E%3Cpath d='M16 54V28a16 16 0 0 1 32 0v26' fill='none' stroke='%239ec2be' stroke-width='4'/%3E%3C/svg%3E" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #071010;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    .fallback {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      color: #a8c7c4;
+      background: #071010;
+      padding: 2rem;
+      text-align: center;
+    }
+
+    .audio-toggle {
+      position: fixed;
+      right: 22px;
+      bottom: 20px;
+      z-index: 10;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 8px;
+      border: none;
+      background: transparent;
+      color: rgba(214, 238, 235, 0.86);
+      text-shadow: 0 1px 10px rgba(4, 12, 12, 0.75);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.7s ease, color 0.2s ease;
+    }
+
+    .audio-toggle.visible {
+      opacity: 0.78;
+    }
+
+    .audio-toggle:hover,
+    .audio-toggle:focus-visible {
+      opacity: 1;
+      color: #eef9f8;
+      outline: none;
+    }
+
+    .audio-toggle svg {
+      width: 15px;
+      height: 15px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      filter: drop-shadow(0 1px 6px rgba(4, 12, 12, 0.75));
+    }
+
+    .audio-prompt {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%);
+      z-index: 9;
+      pointer-events: none;
+      color: rgba(220, 242, 239, 0.85);
+      text-shadow: 0 1px 14px rgba(4, 12, 12, 0.85);
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      opacity: 0;
+      transition: opacity 0.9s ease;
+    }
+
+    .audio-prompt.visible {
+      opacity: 0.85;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="glcanvas" aria-label="Interactive 3D liminal river corridor walkthrough"></canvas>
+  <audio id="ambient-audio" src="./infinite.mp3" autoplay loop preload="auto"></audio>
+  <div id="audio-prompt" class="audio-prompt" aria-live="polite">Click anywhere to enable sound</div>
+  <button id="audio-toggle" class="audio-toggle" type="button" aria-label="Toggle ambient audio" aria-pressed="true">
+    <svg id="audio-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+    </svg>
+    <span id="audio-label">Sound</span>
+  </button>
+  <div id="fallback" class="fallback">WebGL is required to view this scene.</div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const canvas = document.getElementById("glcanvas");
+      const fallback = document.getElementById("fallback");
+      const gl = canvas.getContext("webgl", {
+        antialias: true,
+        alpha: false,
+        depth: true,
+        stencil: false,
+        powerPreference: "high-performance"
+      });
+
+      if (!gl) {
+        fallback.style.display = "grid";
+        return;
+      }
+
+      const anisoExt =
+        gl.getExtension("EXT_texture_filter_anisotropic") ||
+        gl.getExtension("WEBKIT_EXT_texture_filter_anisotropic") ||
+        gl.getExtension("MOZ_EXT_texture_filter_anisotropic");
+
+      // ======================================================================
+      // Scene Constants — Unified Monolithic Tile Grid (TILE = 0.225 = BAY_PERIOD / 16)
+      // Every major wall, rib, pillar, and arch aligns to exact tile joints!
+      // ======================================================================
+      const ARC_RADIUS = 30.0;
+      const BAY_PERIOD = 3.6;
+      const TILE = BAY_PERIOD / 16.0; // 0.225 units per tile
+      const MEGA_BAYS = 6;
+      const MEGA_PERIOD = BAY_PERIOD * MEGA_BAYS; // 21.6
+      const RIGHT_WALL_X = 8.0 * TILE;   //  1.800
+      const RIGHT_CURB_X = 6.5 * TILE;   //  1.4625
+      const RIGHT_CURB_Y = 0.12;
+      const LEFT_WALKWAY_X = -6.0 * TILE; // -1.350
+      const LEFT_WALKWAY_Y = 0.14;
+      const LEFT_INNER_X = -8.0 * TILE;   // -1.800
+      const LEFT_OUTER_X = -11.0 * TILE;  // -2.475 (exact 3 tiles thick)
+      const ROOF_Y = 16.0 * TILE;         //  3.600 (exact 16 tiles high)
+      const SPRING_Y = 8.0 * TILE;        //  1.800 (exact 8 tiles high)
+      const ARCH_RADIUS = 5.5 * TILE;     //  1.2375 (11 tiles wide; pillar = 5 tiles wide)
+
+      // ======================================================================
+      // Minimal 4x4 Matrix Math (Column-major for WebGL)
+      // ======================================================================
+      function mat4Perspective(fovY, aspect, near, far) {
+        const f = 1.0 / Math.tan(fovY * 0.5);
+        const nf = 1.0 / (near - far);
+        return new Float32Array([
+          f / aspect, 0, 0, 0,
+          0, f, 0, 0,
+          0, 0, (far + near) * nf, -1,
+          0, 0, 2 * far * near * nf, 0
+        ]);
+      }
+
+      function mat4LookAt(eye, target, up) {
+        let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+        let rl = 1.0 / Math.hypot(zx, zy, zz);
+        zx *= rl; zy *= rl; zz *= rl;
+
+        let xx = up[1] * zz - up[2] * zy;
+        let xy = up[2] * zx - up[0] * zz;
+        let xz = up[0] * zy - up[1] * zx;
+        rl = 1.0 / Math.hypot(xx, xy, xz);
+        xx *= rl; xy *= rl; xz *= rl;
+
+        const yx = zy * xz - zz * xy;
+        const yy = zz * xx - zx * xz;
+        const yz = zx * xy - zy * xx;
+
+        return new Float32Array([
+          xx, yx, zx, 0,
+          xy, yy, zy, 0,
+          xz, yz, zz, 0,
+          -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+          -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+          -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+          1
+        ]);
+      }
+
+      // Rotate around vertical axis passing through arc center (ARC_RADIUS, 0, 0) in (x, -z) plane
+      function mat4RotateAroundArc(angle) {
+        const c = Math.cos(angle);
+        const s = Math.sin(angle);
+        const cx = ARC_RADIUS;
+        // x' = (x - cx)*c - z*s + cx = c*x - s*z + cx*(1 - c)
+        // z' = (x - cx)*s + z*c      = s*x + c*z - cx*s
+        return new Float32Array([
+          c, 0, s, 0,
+          0, 1, 0, 0,
+          -s, 0, c, 0,
+          cx * (1 - c), 0, -cx * s, 1
+        ]);
+      }
+
+      function mat4Multiply(a, b) {
+        const out = new Float32Array(16);
+        for (let col = 0; col < 4; col++) {
+          const b0 = b[col * 4], b1 = b[col * 4 + 1], b2 = b[col * 4 + 2], b3 = b[col * 4 + 3];
+          out[col * 4 + 0] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
+          out[col * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
+          out[col * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+          out[col * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+        }
+        return out;
+      }
+
+      // ======================================================================
+      // Procedural Hardware-Mipmapped Aged Liminal Ceramic Tile Textures
+      // ======================================================================
+      function createCeramicTileTexture(isDarkTeal) {
+        const size = 512;
+        const cells = 8; // 8x8 tiles per repeat
+        const cellPx = size / cells;
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext("2d");
+
+        // Subtle, refined muted grout (monumental uniform ceramic look, never noisy)
+        ctx.fillStyle = isDarkTeal ? "#2b4140" : "#899f9d";
+        ctx.fillRect(0, 0, size, size);
+
+        function hash(x, y, seed) {
+          let n = Math.sin(x * 127.1 + y * 311.7 + seed) * 43758.5453;
+          return n - Math.floor(n);
+        }
+
+        const seed = isDarkTeal ? 73.1 : 11.7;
+        const grout = 1.4;
+
+        for (let gy = 0; gy < cells; gy++) {
+          for (let gx = 0; gx < cells; gx++) {
+            const r1 = hash(gx, gy, seed);
+            const r2 = hash(gx + 19, gy + 37, seed + 5.3);
+            const r3 = hash(gx + 53, gy + 11, seed + 17.1);
+
+            // Refined, cohesive liminal teal/jade ceramic variation
+            const damp = r2 * r2 * 12;
+            const r = isDarkTeal ? Math.round(68 + r1 * 14 - damp * 0.5) : Math.round(176 + r1 * 15 - damp * 0.5);
+            const g = isDarkTeal ? Math.round(101 + r1 * 16 - damp * 0.3) : Math.round(202 + r1 * 14 - damp * 0.3);
+            const b = isDarkTeal ? Math.round(100 + r1 * 16 - damp * 0.2) : Math.round(199 + r1 * 14 - damp * 0.2);
+
+            const x0 = gx * cellPx + grout;
+            const y0 = gy * cellPx + grout;
+            const w = cellPx - grout * 2;
+            const h = cellPx - grout * 2;
+
+            // Gentle glazed pillow gradient
+            const grad = ctx.createLinearGradient(x0, y0, x0 + w * 0.85, y0 + h);
+            grad.addColorStop(0.0, `rgb(${Math.min(255, r + 6)}, ${Math.min(255, g + 7)}, ${Math.min(255, b + 6)})`);
+            grad.addColorStop(0.55, `rgb(${r}, ${g}, ${b})`);
+            grad.addColorStop(1.0, `rgb(${Math.max(0, r - 8)}, ${Math.max(0, g - 7)}, ${Math.max(0, b - 7)})`);
+            ctx.fillStyle = grad;
+            ctx.fillRect(x0, y0, w, h);
+
+            // Very faint organic patina inside tile
+            const bx = x0 + (0.2 + r2 * 0.6) * w;
+            const by = y0 + (0.2 + r3 * 0.6) * h;
+            const br = (0.4 + r1 * 0.4) * w;
+            const stain = ctx.createRadialGradient(bx, by, 1, bx, by, br);
+            stain.addColorStop(0.0, isDarkTeal ? "rgba(22, 40, 40, 0.11)" : "rgba(86, 112, 110, 0.08)");
+            stain.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+            ctx.fillStyle = stain;
+            ctx.fillRect(x0, y0, w, h);
+
+            // Faint glossy top-left bevel catchlight
+            ctx.strokeStyle = isDarkTeal ? "rgba(175, 218, 215, 0.08)" : "rgba(245, 255, 254, 0.14)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(x0 + 1, y0 + h - 1.5);
+            ctx.lineTo(x0 + 1, y0 + 1);
+            ctx.lineTo(x0 + w - 1.5, y0 + 1);
+            ctx.stroke();
+          }
+        }
+
+        // Very subtle tileable low-frequency damp patina across the sheet
+        for (let i = 0; i < 14; i++) {
+          const px = hash(i, 1.3, seed) * size;
+          const py = hash(i, 7.9, seed) * size;
+          const pr = 50 + hash(i, 3.7, seed) * 95;
+          const g = ctx.createRadialGradient(px, py, 2, px, py, pr);
+          g.addColorStop(0.0, isDarkTeal ? "rgba(18, 34, 34, 0.09)" : "rgba(84, 108, 106, 0.06)");
+          g.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = g;
+          for (let ox = -size; ox <= size; ox += size) {
+            for (let oy = -size; oy <= size; oy += size) {
+              ctx.fillRect(px + ox - pr, py + oy - pr, pr * 2, pr * 2);
+            }
+          }
+        }
+
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+        if (anisoExt) {
+          const maxAniso = gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+          gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxAniso));
+        }
+        return tex;
+      }
+
+      // ======================================================================
+      // Curved Geometry Builder (Exact Analytical Normals + Baked Corner AO)
+      // Vertex layout: pos(3), normal(3), uv(2), curvedCoord(2: lx, zArc), ao(1), mat(1) = 12 floats
+      // ======================================================================
+      function curvedPoint(lx, y, zArc) {
+        const theta = zArc / ARC_RADIUS;
+        const r = ARC_RADIUS - lx;
+        return [
+          ARC_RADIUS - r * Math.cos(theta),
+          y,
+          -r * Math.sin(theta)
+        ];
+      }
+
+      function curvedNormal(nx, ny, nz, zArc) {
+        const theta = zArc / ARC_RADIUS;
+        const c = Math.cos(theta);
+        const s = Math.sin(theta);
+        // inwardX = (c, 0, s), upY = (0, 1, 0), fwdZ = (s, 0, -c)
+        const wx = nx * c + nz * s;
+        const wy = ny;
+        const wz = nx * s - nz * c;
+        const l = Math.hypot(wx, wy, wz) || 1.0;
+        return [wx / l, wy / l, wz / l];
+      }
+
+      class MeshBuilder {
+        constructor() {
+          this.verts = [];
+        }
+
+        pushVert(lx, y, zArc, nx, ny, nz, u, v, ao, mat) {
+          const p = curvedPoint(lx, y, zArc);
+          const n = curvedNormal(nx, ny, nz, zArc);
+          this.verts.push(p[0], p[1], p[2], n[0], n[1], n[2], u, v, lx, zArc, ao, mat);
+        }
+
+        // Quad with vertices in CCW order looking at the front face
+        addQuad(v0, v1, v2, v3) {
+          this.pushVert(...v0);
+          this.pushVert(...v1);
+          this.pushVert(...v2);
+          this.pushVert(...v0);
+          this.pushVert(...v2);
+          this.pushVert(...v3);
+        }
+
+        addTri(v0, v1, v2) {
+          this.pushVert(...v0);
+          this.pushVert(...v1);
+          this.pushVert(...v2);
+        }
+
+        // Curved box in (lx, y, zArc) space with optional face flags and corner AO
+        addCurvedBox(x0, x1, y0, y1, z0, z1, mat, tileScale, aoBot, aoTop, faces) {
+          const f = faces || { px: true, nx: true, py: true, ny: true, pz: true, nz: true };
+          const s = tileScale / 8.0; // texture has 8 tiles per UV unit
+          const stepsZ = Math.max(1, Math.ceil((z1 - z0) / 0.55));
+          const dz = (z1 - z0) / stepsZ;
+
+          for (let i = 0; i < stepsZ; i++) {
+            const za = z0 + i * dz;
+            const zb = za + dz;
+
+            // +lx face (normal +1, 0, 0)
+            if (f.px) {
+              this.addQuad(
+                [x1, y0, za, 1, 0, 0, za * s, y0 * s, aoBot, mat],
+                [x1, y0, zb, 1, 0, 0, zb * s, y0 * s, aoBot, mat],
+                [x1, y1, zb, 1, 0, 0, zb * s, y1 * s, aoTop, mat],
+                [x1, y1, za, 1, 0, 0, za * s, y1 * s, aoTop, mat]
+              );
+            }
+            // -lx face (normal -1, 0, 0)
+            if (f.nx) {
+              this.addQuad(
+                [x0, y0, zb, -1, 0, 0, zb * s, y0 * s, aoBot, mat],
+                [x0, y0, za, -1, 0, 0, za * s, y0 * s, aoBot, mat],
+                [x0, y1, za, -1, 0, 0, za * s, y1 * s, aoTop, mat],
+                [x0, y1, zb, -1, 0, 0, zb * s, y1 * s, aoTop, mat]
+              );
+            }
+            // +y face (normal 0, +1, 0)
+            if (f.py) {
+              this.addQuad(
+                [x0, y1, za, 0, 1, 0, x0 * s, za * s, aoTop, mat],
+                [x1, y1, za, 0, 1, 0, x1 * s, za * s, aoTop, mat],
+                [x1, y1, zb, 0, 1, 0, x1 * s, zb * s, aoTop, mat],
+                [x0, y1, zb, 0, 1, 0, x0 * s, zb * s, aoTop, mat]
+              );
+            }
+            // -y face (normal 0, -1, 0)
+            if (f.ny) {
+              this.addQuad(
+                [x0, y0, zb, 0, -1, 0, x0 * s, zb * s, aoBot, mat],
+                [x1, y0, zb, 0, -1, 0, x1 * s, zb * s, aoBot, mat],
+                [x1, y0, za, 0, -1, 0, x1 * s, za * s, aoBot, mat],
+                [x0, y0, za, 0, -1, 0, x0 * s, za * s, aoBot, mat]
+              );
+            }
+          }
+
+          // -z face (front facing camera, normal 0, 0, -1)
+          if (f.nz) {
+            this.addQuad(
+              [x0, y0, z0, 0, 0, -1, x0 * s, y0 * s, aoBot, mat],
+              [x1, y0, z0, 0, 0, -1, x1 * s, y0 * s, aoBot, mat],
+              [x1, y1, z0, 0, 0, -1, x1 * s, y1 * s, aoTop, mat],
+              [x0, y1, z0, 0, 0, -1, x0 * s, y1 * s, aoTop, mat]
+            );
+          }
+          // +z face (back, normal 0, 0, +1)
+          if (f.pz) {
+            this.addQuad(
+              [x1, y0, z1, 0, 0, 1, x1 * s, y0 * s, aoBot, mat],
+              [x0, y0, z1, 0, 0, 1, x0 * s, y0 * s, aoBot, mat],
+              [x0, y1, z1, 0, 0, 1, x0 * s, y1 * s, aoTop, mat],
+              [x1, y1, z1, 0, 0, 1, x1 * s, y1 * s, aoTop, mat]
+            );
+          }
+        }
+
+        upload() {
+          const data = new Float32Array(this.verts);
+          const buf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+          return { buffer: buf, count: data.length / 12 };
+        }
+      }
+
+      // ----------------------------------------------------------------------
+      // Build Corridor Mesh (26 seamless bays along the curved arc)
+      // ----------------------------------------------------------------------
+      function buildCorridorMesh() {
+        const mb = new MeshBuilder();
+        const startBay = -2;
+        const endBay = 24;
+        // Exact integer texture repeats per BAY_PERIOD (2.0 full 8x8 sheets = 16 tiles/bay -> ZERO loop popping!)
+        const tileFreq = 16.0 / BAY_PERIOD;
+        const sLight = tileFreq / 8.0; // = 2.0 / 3.6
+        const sDark = tileFreq / 8.0;  // = 2.0 / 3.6
+        const ribHalfZ = BAY_PERIOD / 16.0; // exact 1-tile half-width (2 tiles wide) so rib grout aligns with ceiling!
+
+        for (let b = startBay; b < endBay; b++) {
+          const zBay = b * BAY_PERIOD;
+          const zNext = zBay + BAY_PERIOD;
+
+          // 1. Right curved wall (lx = RIGHT_WALL_X, facing -lx) with soft top/bottom AO
+          const wallSteps = 8;
+          const dz = BAY_PERIOD / wallSteps;
+          for (let i = 0; i < wallSteps; i++) {
+            const za = zBay + i * dz;
+            const zb = za + dz;
+            // Lower wall band (y: 0.12 -> 0.55) with bottom curb AO
+            mb.addQuad(
+              [RIGHT_WALL_X, RIGHT_CURB_Y, zb, -1, 0, 0, zb * sLight, RIGHT_CURB_Y * sLight, 0.52, 0.0],
+              [RIGHT_WALL_X, RIGHT_CURB_Y, za, -1, 0, 0, za * sLight, RIGHT_CURB_Y * sLight, 0.52, 0.0],
+              [RIGHT_WALL_X, 0.55, za, -1, 0, 0, za * sLight, 0.55 * sLight, 0.96, 0.0],
+              [RIGHT_WALL_X, 0.55, zb, -1, 0, 0, zb * sLight, 0.55 * sLight, 0.96, 0.0]
+            );
+            // Mid wall band (y: 0.55 -> 3.15)
+            mb.addQuad(
+              [RIGHT_WALL_X, 0.55, zb, -1, 0, 0, zb * sLight, 0.55 * sLight, 0.96, 0.0],
+              [RIGHT_WALL_X, 0.55, za, -1, 0, 0, za * sLight, 0.55 * sLight, 0.96, 0.0],
+              [RIGHT_WALL_X, 3.15, za, -1, 0, 0, za * sLight, 3.15 * sLight, 0.94, 0.0],
+              [RIGHT_WALL_X, 3.15, zb, -1, 0, 0, zb * sLight, 3.15 * sLight, 0.94, 0.0]
+            );
+            // Upper wall band (y: 3.15 -> 3.65) with ceiling crease AO
+            mb.addQuad(
+              [RIGHT_WALL_X, 3.15, zb, -1, 0, 0, zb * sLight, 3.15 * sLight, 0.94, 0.0],
+              [RIGHT_WALL_X, 3.15, za, -1, 0, 0, za * sLight, 3.15 * sLight, 0.94, 0.0],
+              [RIGHT_WALL_X, ROOF_Y, za, -1, 0, 0, za * sLight, ROOF_Y * sLight, 0.42, 0.0],
+              [RIGHT_WALL_X, ROOF_Y, zb, -1, 0, 0, zb * sLight, ROOF_Y * sLight, 0.42, 0.0]
+            );
+
+            // 2. Curved ceiling (extends cleanly past LEFT_INNER_X to LEFT_OUTER_X so zero T-junction sky crack!)
+            mb.addQuad(
+              [LEFT_OUTER_X, ROOF_Y, zb, 0, -1, 0, LEFT_OUTER_X * sLight, zb * sLight, 0.36, 0.0],
+              [LEFT_INNER_X, ROOF_Y, zb, 0, -1, 0, LEFT_INNER_X * sLight, zb * sLight, 0.42, 0.0],
+              [LEFT_INNER_X, ROOF_Y, za, 0, -1, 0, LEFT_INNER_X * sLight, za * sLight, 0.42, 0.0],
+              [LEFT_OUTER_X, ROOF_Y, za, 0, -1, 0, LEFT_OUTER_X * sLight, za * sLight, 0.36, 0.0]
+            );
+            mb.addQuad(
+              [LEFT_INNER_X, ROOF_Y, zb, 0, -1, 0, LEFT_INNER_X * sLight, zb * sLight, 0.42, 0.0],
+              [-1.25, ROOF_Y, zb, 0, -1, 0, -1.25 * sLight, zb * sLight, 0.92, 0.0],
+              [-1.25, ROOF_Y, za, 0, -1, 0, -1.25 * sLight, za * sLight, 0.92, 0.0],
+              [LEFT_INNER_X, ROOF_Y, za, 0, -1, 0, LEFT_INNER_X * sLight, za * sLight, 0.42, 0.0]
+            );
+            mb.addQuad(
+              [-1.25, ROOF_Y, zb, 0, -1, 0, -1.25 * sLight, zb * sLight, 0.92, 0.0],
+              [1.35, ROOF_Y, zb, 0, -1, 0, 1.35 * sLight, zb * sLight, 0.95, 0.0],
+              [1.35, ROOF_Y, za, 0, -1, 0, 1.35 * sLight, za * sLight, 0.95, 0.0],
+              [-1.25, ROOF_Y, za, 0, -1, 0, -1.25 * sLight, za * sLight, 0.92, 0.0]
+            );
+            mb.addQuad(
+              [1.35, ROOF_Y, zb, 0, -1, 0, 1.35 * sLight, zb * sLight, 0.95, 0.0],
+              [RIGHT_WALL_X, ROOF_Y, zb, 0, -1, 0, RIGHT_WALL_X * sLight, zb * sLight, 0.42, 0.0],
+              [RIGHT_WALL_X, ROOF_Y, za, 0, -1, 0, RIGHT_WALL_X * sLight, za * sLight, 0.42, 0.0],
+              [1.35, ROOF_Y, za, 0, -1, 0, 1.35 * sLight, za * sLight, 0.95, 0.0]
+            );
+
+            // 3. Right curb (top + chamfered lip + submerged side)
+            const cLip = 0.025;
+            // Top flat
+            mb.addQuad(
+              [RIGHT_CURB_X + cLip, RIGHT_CURB_Y, za, 0, 1, 0, (RIGHT_CURB_X + cLip) * sLight, za * sLight, 0.78, 0.0],
+              [RIGHT_WALL_X, RIGHT_CURB_Y, za, 0, 1, 0, RIGHT_WALL_X * sLight, za * sLight, 0.48, 0.0],
+              [RIGHT_WALL_X, RIGHT_CURB_Y, zb, 0, 1, 0, RIGHT_WALL_X * sLight, zb * sLight, 0.48, 0.0],
+              [RIGHT_CURB_X + cLip, RIGHT_CURB_Y, zb, 0, 1, 0, (RIGHT_CURB_X + cLip) * sLight, zb * sLight, 0.78, 0.0]
+            );
+            // 45-degree chamfered lip
+            mb.addQuad(
+              [RIGHT_CURB_X, RIGHT_CURB_Y - cLip, za, -0.707, 0.707, 0, RIGHT_CURB_X * sLight, za * sLight, 0.74, 0.0],
+              [RIGHT_CURB_X + cLip, RIGHT_CURB_Y, za, -0.707, 0.707, 0, (RIGHT_CURB_X + cLip) * sLight, za * sLight, 0.78, 0.0],
+              [RIGHT_CURB_X + cLip, RIGHT_CURB_Y, zb, -0.707, 0.707, 0, (RIGHT_CURB_X + cLip) * sLight, zb * sLight, 0.78, 0.0],
+              [RIGHT_CURB_X, RIGHT_CURB_Y - cLip, zb, -0.707, 0.707, 0, RIGHT_CURB_X * sLight, zb * sLight, 0.74, 0.0]
+            );
+            // Vertical drop into water
+            mb.addQuad(
+              [RIGHT_CURB_X, -0.18, zb, -1, 0, 0, zb * sLight, -0.18 * sLight, 0.35, 0.0],
+              [RIGHT_CURB_X, -0.18, za, -1, 0, 0, za * sLight, -0.18 * sLight, 0.35, 0.0],
+              [RIGHT_CURB_X, RIGHT_CURB_Y - cLip, za, -1, 0, 0, za * sLight, (RIGHT_CURB_Y - cLip) * sLight, 0.70, 0.0],
+              [RIGHT_CURB_X, RIGHT_CURB_Y - cLip, zb, -1, 0, 0, zb * sLight, (RIGHT_CURB_Y - cLip) * sLight, 0.70, 0.0]
+            );
+
+            // 4. Left walkway ledge (top + chamfered lip + drop into water)
+            const wLip = 0.025;
+            mb.addQuad(
+              [LEFT_OUTER_X, LEFT_WALKWAY_Y, za, 0, 1, 0, LEFT_OUTER_X * sDark, za * sDark, 0.75, 1.0],
+              [LEFT_WALKWAY_X - wLip, LEFT_WALKWAY_Y, za, 0, 1, 0, (LEFT_WALKWAY_X - wLip) * sDark, za * sDark, 0.90, 1.0],
+              [LEFT_WALKWAY_X - wLip, LEFT_WALKWAY_Y, zb, 0, 1, 0, (LEFT_WALKWAY_X - wLip) * sDark, zb * sDark, 0.90, 1.0],
+              [LEFT_OUTER_X, LEFT_WALKWAY_Y, zb, 0, 1, 0, LEFT_OUTER_X * sDark, zb * sDark, 0.75, 1.0]
+            );
+            mb.addQuad(
+              [LEFT_WALKWAY_X - wLip, LEFT_WALKWAY_Y, za, 0.707, 0.707, 0, (LEFT_WALKWAY_X - wLip) * sDark, za * sDark, 0.86, 1.0],
+              [LEFT_WALKWAY_X, LEFT_WALKWAY_Y - wLip, za, 0.707, 0.707, 0, LEFT_WALKWAY_X * sDark, za * sDark, 0.76, 1.0],
+              [LEFT_WALKWAY_X, LEFT_WALKWAY_Y - wLip, zb, 0.707, 0.707, 0, LEFT_WALKWAY_X * sDark, zb * sDark, 0.76, 1.0],
+              [LEFT_WALKWAY_X - wLip, LEFT_WALKWAY_Y, zb, 0.707, 0.707, 0, (LEFT_WALKWAY_X - wLip) * sDark, zb * sDark, 0.86, 1.0]
+            );
+            mb.addQuad(
+              [LEFT_WALKWAY_X, -0.18, za, 1, 0, 0, za * sDark, -0.18 * sDark, 0.35, 1.0],
+              [LEFT_WALKWAY_X, -0.18, zb, 1, 0, 0, zb * sDark, -0.18 * sDark, 0.35, 1.0],
+              [LEFT_WALKWAY_X, LEFT_WALKWAY_Y - wLip, zb, 1, 0, 0, zb * sDark, (LEFT_WALKWAY_Y - wLip) * sDark, 0.72, 1.0],
+              [LEFT_WALKWAY_X, LEFT_WALKWAY_Y - wLip, za, 1, 0, 0, za * sDark, (LEFT_WALKWAY_Y - wLip) * sDark, 0.72, 1.0]
+            );
+          }
+
+          // 5. Clean transverse ceiling rib centered at zBay (seamless uniform sweep into walls)
+          const ribBotY = ROOF_Y - TILE; // 15 * TILE = 3.375
+          mb.addCurvedBox(
+            LEFT_INNER_X - 0.04, RIGHT_WALL_X + 0.04,
+            ribBotY, ROOF_Y + 0.02,
+            zBay - ribHalfZ, zBay + ribHalfZ,
+            0.0, tileFreq, 0.84, 0.45,
+            { px: false, nx: false, py: false, ny: true, pz: true, nz: true }
+          );
+
+          // 6. Left colonnade pillar shaft centered at zBay (exact 5 tiles wide = 2 * 2.5 * TILE)
+          const pHalf = 2.5 * TILE;
+          mb.addCurvedBox(
+            LEFT_OUTER_X, LEFT_INNER_X,
+            LEFT_WALKWAY_Y, SPRING_Y,
+            zBay - pHalf, zBay + pHalf,
+            1.0, tileFreq, 0.64, 0.92,
+            { px: true, nx: true, py: false, ny: false, pz: true, nz: true }
+          );
+
+          // Understated monolithic plinth & capital bands (minimal protrusion, clean silhouette)
+          mb.addCurvedBox(
+            LEFT_OUTER_X - 0.025, LEFT_INNER_X + 0.025,
+            LEFT_WALKWAY_Y, LEFT_WALKWAY_Y + 0.13,
+            zBay - pHalf - 0.025, zBay + pHalf + 0.025,
+            1.0, tileFreq, 0.54, 0.84,
+            { px: true, nx: true, py: true, ny: false, pz: true, nz: true }
+          );
+          mb.addCurvedBox(
+            LEFT_OUTER_X - 0.025, LEFT_INNER_X + 0.025,
+            SPRING_Y - 0.07, SPRING_Y + 0.01,
+            zBay - pHalf - 0.025, zBay + pHalf + 0.025,
+            1.0, tileFreq, 0.78, 0.90,
+            { px: true, nx: true, py: true, ny: true, pz: true, nz: true }
+          );
+
+          // 7. Upper spandrel above pillar (overlaps cleanly into roof to prevent T-junction crack)
+          mb.addCurvedBox(
+            LEFT_OUTER_X, LEFT_INNER_X,
+            SPRING_Y, ROOF_Y + 0.02,
+            zBay - pHalf, zBay + pHalf,
+            1.0, tileFreq, 0.92, 0.48,
+            { px: true, nx: true, py: false, ny: false, pz: false, nz: false }
+          );
+
+          // 8. True Semicircular Arch (centered at zArch = zBay + 1.8, y = SPRING_Y, radius = 1.24)
+          const zArch = zBay + BAY_PERIOD * 0.5;
+          const archSegs = 24;
+          for (let s = 0; s < archSegs; s++) {
+            const a0 = (s / archSegs) * Math.PI;
+            const a1 = ((s + 1) / archSegs) * Math.PI;
+            // Trace from zArch - R (pi) to zArch + R (0), so reverse angle for increasing z
+            const th0 = Math.PI - a0;
+            const th1 = Math.PI - a1;
+
+            const za = zArch + Math.cos(th0) * ARCH_RADIUS;
+            const ya = SPRING_Y + Math.sin(th0) * ARCH_RADIUS;
+            const zb = zArch + Math.cos(th1) * ARCH_RADIUS;
+            const yb = SPRING_Y + Math.sin(th1) * ARCH_RADIUS;
+
+            // Inner spandrel strip (overlaps +0.02 into roof -> zero T-junction sky crack!)
+            mb.addQuad(
+              [LEFT_INNER_X, ya, za, 1, 0, 0, za * sDark, ya * sDark, 0.92, 1.0],
+              [LEFT_INNER_X, yb, zb, 1, 0, 0, zb * sDark, yb * sDark, 0.92, 1.0],
+              [LEFT_INNER_X, ROOF_Y + 0.02, zb, 1, 0, 0, zb * sDark, (ROOF_Y + 0.02) * sDark, 0.45, 1.0],
+              [LEFT_INNER_X, ROOF_Y + 0.02, za, 1, 0, 0, za * sDark, (ROOF_Y + 0.02) * sDark, 0.45, 1.0]
+            );
+
+            // Outer spandrel strip (lx = LEFT_OUTER_X, facing -lx)
+            mb.addQuad(
+              [LEFT_OUTER_X, yb, zb, -1, 0, 0, zb * sDark, yb * sDark, 0.92, 1.0],
+              [LEFT_OUTER_X, ya, za, -1, 0, 0, za * sDark, ya * sDark, 0.92, 1.0],
+              [LEFT_OUTER_X, ROOF_Y, za, -1, 0, 0, za * sDark, ROOF_Y * sDark, 0.72, 1.0],
+              [LEFT_OUTER_X, ROOF_Y, zb, -1, 0, 0, zb * sDark, ROOF_Y * sDark, 0.72, 1.0]
+            );
+
+            // Curved arch intrados / soffit (smooth inward radial normals!)
+            const nza = -Math.cos(th0), nya = -Math.sin(th0);
+            const nzb = -Math.cos(th1), nyb = -Math.sin(th1);
+            const arcLen0 = a0 * ARCH_RADIUS * sDark;
+            const arcLen1 = a1 * ARCH_RADIUS * sDark;
+            mb.addQuad(
+              [LEFT_OUTER_X, ya, za, 0, nya, nza, LEFT_OUTER_X * sDark, arcLen0, 0.86, 1.0],
+              [LEFT_INNER_X, ya, za, 0, nya, nza, LEFT_INNER_X * sDark, arcLen0, 0.86, 1.0],
+              [LEFT_INNER_X, yb, zb, 0, nyb, nzb, LEFT_INNER_X * sDark, arcLen1, 0.86, 1.0],
+              [LEFT_OUTER_X, yb, zb, 0, nyb, nzb, LEFT_OUTER_X * sDark, arcLen1, 0.86, 1.0]
+            );
+          }
+        }
+
+        return mb.upload();
+      }
+
+      // ----------------------------------------------------------------------
+      // Build Grounded Brutalist Megastructure Mesh (extends to y = -18, never floats!)
+      // ----------------------------------------------------------------------
+      function buildMegalithMesh() {
+        const mb = new MeshBuilder();
+        const startM = -1;
+        const endM = 5;
+
+        for (let m = startM; m < endM; m++) {
+          const zc = m * MEGA_PERIOD + 8.5;
+
+          // Primary towering monolith spire + stepped setbacks rising out of the chasm
+          mb.addCurvedBox(-17.0, -11.8, -18.0, 32.0, zc - 3.0, zc + 3.0, 2.0, 1.0, 0.45, 1.0);
+          mb.addCurvedBox(-16.4, -12.6, 32.0, 44.0, zc - 2.0, zc + 2.0, 2.0, 1.0, 0.75, 1.0);
+
+          // Flanking brutalist shoulder buttresses rooted deep into the fog
+          mb.addCurvedBox(-15.4, -11.6, -18.0, 13.5, zc - 6.2, zc + 6.2, 2.0, 1.0, 0.45, 0.9);
+
+          // Grounded monumental brutalist portal piers + heavy lintel
+          mb.addCurvedBox(-12.6, -10.8, -18.0, 11.5, zc - 4.8, zc - 2.6, 2.0, 1.0, 0.45, 0.95);
+          mb.addCurvedBox(-12.6, -10.8, -18.0, 11.5, zc + 2.6, zc + 4.8, 2.0, 1.0, 0.45, 0.95);
+          mb.addCurvedBox(-12.6, -10.8, 6.8, 11.5, zc - 2.6, zc + 2.6, 2.0, 1.0, 0.70, 0.95);
+
+          // Distant gargantuan citadel pylons & massive sky-bridge deeper in the abyss
+          for (let p = 0; p < 2; p++) {
+            const zp = zc + (p === 0 ? -5.4 : 5.4);
+            mb.addCurvedBox(-24.8, -20.0, -18.0, 46.0, zp - 2.0, zp + 2.0, 2.0, 1.0, 0.4, 1.0);
+          }
+          mb.addCurvedBox(-24.5, -19.2, 7.8, 11.2, zc - MEGA_PERIOD * 0.5, zc + MEGA_PERIOD * 0.5, 2.0, 1.0, 0.65, 0.9);
+        }
+
+        return mb.upload();
+      }
+
+      // ----------------------------------------------------------------------
+      // Build Soft Unified Volumetric Light Shafts (One broad organic shaft per arch)
+      // ----------------------------------------------------------------------
+      function buildLightShaftsMesh() {
+        const mb = new MeshBuilder();
+        const startBay = 0;
+        const endBay = 16;
+
+        for (let b = startBay; b < endBay; b++) {
+          const zArch = b * BAY_PERIOD + BAY_PERIOD * 0.5;
+          const xTop = LEFT_INNER_X - 0.25;
+          const yTop = 2.95;
+          const xBot = 1.55;
+          const yBot = 0.02;
+          const zSlope = 0.75;
+          const halfW = 1.25; // spans the full arch opening seamlessly (no parallel laser stripes!)
+
+          mb.addQuad(
+            [xTop, yTop, zArch - halfW, 0, 0, -1, 0.0, 0.0, 1.0, 4.0],
+            [xTop, yTop, zArch + halfW, 0, 0, -1, 1.0, 0.0, 1.0, 4.0],
+            [xBot, yBot, zArch + zSlope + halfW * 1.45, 0, 0, -1, 1.0, 1.0, 1.0, 4.0],
+            [xBot, yBot, zArch + zSlope - halfW * 1.45, 0, 0, -1, 0.0, 1.0, 1.0, 4.0]
+          );
+        }
+
+        return mb.upload();
+      }
+
+      // ----------------------------------------------------------------------
+      // Build Curved Canal Water Mesh (spans cleanly between walkway & curb)
+      // ----------------------------------------------------------------------
+      function buildWaterMesh() {
+        const mb = new MeshBuilder();
+        const zStart = -BAY_PERIOD * 2;
+        const zEnd = BAY_PERIOD * 24;
+        const stepsZ = 180;
+        const dz = (zEnd - zStart) / stepsZ;
+        const xL = LEFT_WALKWAY_X - 0.02;
+        const xR = RIGHT_CURB_X + 0.02;
+
+        for (let i = 0; i < stepsZ; i++) {
+          const za = zStart + i * dz;
+          const zb = za + dz;
+          mb.addQuad(
+            [xL, 0.0, za, 0, 1, 0, xL, za, 1.0, 3.0],
+            [xR, 0.0, za, 0, 1, 0, xR, za, 1.0, 3.0],
+            [xR, 0.0, zb, 0, 1, 0, xR, zb, 1.0, 3.0],
+            [xL, 0.0, zb, 0, 1, 0, xL, zb, 1.0, 3.0]
+          );
+        }
+
+        return mb.upload();
+      }
+
+      // ======================================================================
+      // Shaders
+      // ======================================================================
+
+      // 1. Atmospheric Sky & Chasm Fog Backdrop
+      const skyVS = `
+        attribute vec2 aPos;
+        varying vec2 vScreen;
+        void main() {
+          vScreen = aPos;
+          gl_Position = vec4(aPos, 0.9999, 1.0);
+        }
+      `;
+
+      const skyFS = `
+        precision highp float;
+        uniform vec3 uCamFwd;
+        uniform vec3 uCamRight;
+        uniform vec3 uCamUp;
+        uniform float uTanHalfFov;
+        uniform float uAspect;
+        uniform float uTime;
+        uniform float uFlipY;
+        varying vec2 vScreen;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.23);
+          return fract(p.x * p.y);
+        }
+
+        float noise2D(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        vec3 acesFilm(vec3 x) {
+          return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+        }
+
+        void main() {
+          vec3 rd = normalize(
+            uCamFwd +
+            uCamRight * (vScreen.x * uAspect * uTanHalfFov) +
+            uCamUp * (vScreen.y * uTanHalfFov)
+          );
+          float ry = rd.y * uFlipY;
+          float elev = clamp(ry * 1.45 + 0.36, 0.0, 1.0);
+          vec3 skyBase = mix(vec3(0.74, 0.83, 0.82), vec3(0.95, 0.99, 0.98), elev);
+          float cloud = noise2D(vec2(rd.x * 2.8 - uTime * 0.015, ry * 4.2 + rd.z * 2.0)) * 0.65
+                      + noise2D(vec2(rd.x * 5.8 + uTime * 0.010, ry * 8.0)) * 0.35;
+          vec3 col = mix(skyBase, vec3(0.88, 0.95, 0.94), cloud * 0.32);
+
+          // Milky-teal abyssal chasm fog below horizon
+          float chasmFog = smoothstep(0.06, -0.22, ry);
+          col = mix(col, vec3(0.72, 0.82, 0.81), chasmFog * 0.85);
+
+          if (uFlipY > 0.0) {
+            float vig = 1.0 - 0.34 * pow(max(length(vScreen * vec2(0.58, 0.46)), 0.0001), 2.15);
+            col *= clamp(vig, 0.40, 1.02);
+            col = acesFilm(col * 0.96);
+            col = mix(col, col * vec3(0.94, 1.01, 1.0), 0.32);
+          }
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `;
+
+      // 2. Corridor & Megastructure Shader (Exact normals, mipmapped ceramic tiles, caustics, fog)
+      const solidVS = `
+        attribute vec3 aPos;
+        attribute vec3 aNormal;
+        attribute vec2 aUv;
+        attribute vec2 aCurved;
+        attribute float aAO;
+        attribute float aMat;
+
+        uniform mat4 uModel;
+        uniform mat4 uViewProj;
+
+        varying vec3 vWorldPos;
+        varying vec3 vNormal;
+        varying vec2 vUv;
+        varying vec2 vCurved;
+        varying float vAO;
+        varying float vMat;
+
+        void main() {
+          vec4 wp = uModel * vec4(aPos, 1.0);
+          vWorldPos = wp.xyz;
+          vNormal = normalize((uModel * vec4(aNormal, 0.0)).xyz);
+          vUv = aUv;
+          vCurved = aCurved;
+          vAO = aAO;
+          vMat = aMat;
+          gl_Position = uViewProj * wp;
+        }
+      `;
+
+      const solidFS = `
+        precision highp float;
+
+        uniform sampler2D uTileLight;
+        uniform sampler2D uTileDark;
+        uniform vec3 uCamPos;
+        uniform float uTime;
+        uniform float uTravel;
+        uniform float uClipY;
+        uniform float uIsReflection;
+        uniform vec2 uResolution;
+
+        varying vec3 vWorldPos;
+        varying vec3 vNormal;
+        varying vec2 vUv;
+        varying vec2 vCurved;
+        varying float vAO;
+        varying float vMat;
+
+        const float ARC_RADIUS = 30.0;
+        const float BAY_PERIOD = 3.6;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.23);
+          return fract(p.x * p.y);
+        }
+
+        float noise2D(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        vec3 acesFilm(vec3 x) {
+          return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+        }
+
+        void main() {
+          if (uClipY > 0.5 && vWorldPos.y < -0.01) discard;
+
+          vec3 N = normalize(vNormal);
+          vec3 toCam = uCamPos - vWorldPos;
+          float dist = length(toCam);
+          vec3 V = toCam / max(dist, 0.0001);
+
+          float lx = vCurved.x;
+          float period = (vMat > 1.5) ? 21.6 : BAY_PERIOD;
+          float zWorld = vCurved.y + floor(uTravel / period) * period;
+
+          vec3 col;
+
+          if (vMat > 1.5) {
+            // Daunting Grounded Brutalist Megastructure shrouded in thick, drifting abyssal fog
+            vec3 lightDir = normalize(vec3(-0.35, 0.72, -0.35));
+            float ndotl = max(dot(N, lightDir), 0.0);
+            float rim = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 2.8);
+
+            // Monumental dark-slate concrete ribs & deep recessed panel bands
+            float rib = smoothstep(0.15, 0.85, sin(vWorldPos.y * 2.2) * 0.5 + 0.5);
+            float panel = smoothstep(0.03, 0.12, abs(fract(vWorldPos.y * 0.35) - 0.5));
+            vec3 baseTone = mix(vec3(0.038, 0.082, 0.086), vec3(0.095, 0.165, 0.168), rib * 0.55) * (0.82 + 0.18 * panel);
+
+            col = baseTone * (0.40 + 0.60 * ndotl);
+            col += vec3(0.56, 0.72, 0.71) * rim * 0.16;
+
+            // Thick layered chasm fog: heavy billowing mist below + drifting fog banks across the face
+            float depthFog = 1.0 - exp(-0.048 * max(dist - 2.0, 0.0));
+            float heightFog = smoothstep(7.5, -1.5, vWorldPos.y);
+            float wisp1 = noise2D(vec2(zWorld * 0.13 - uTime * 0.045, vWorldPos.y * 0.20));
+            float wisp2 = noise2D(vec2(zWorld * 0.28 + uTime * 0.030, vWorldPos.y * 0.42 - uTime * 0.02));
+            float fogBank = wisp1 * 0.65 + wisp2 * 0.35;
+
+            float mistFactor = clamp(
+              0.38 + 0.42 * depthFog + 0.46 * heightFog + 0.18 * (fogBank - 0.45),
+              0.42,
+              0.92
+            );
+            vec3 mistColor = mix(vec3(0.73, 0.82, 0.81), vec3(0.85, 0.92, 0.91), clamp(vWorldPos.y * 0.055 + 0.22, 0.0, 1.0));
+            col = mix(col, mistColor, mistFactor);
+
+            float farFog = 1.0 - exp(-0.00058 * dist * dist);
+            col = mix(col, vec3(0.78, 0.87, 0.86), clamp(farFog, 0.0, 1.0));
+          } else {
+            // Ceramic tiled corridor architecture
+            vec3 albedo = (vMat < 0.5)
+              ? texture2D(uTileLight, vUv).rgb
+              : texture2D(uTileDark, vUv).rgb;
+
+            // Wet waterline darkening, damp curb lip & subtle aged liminal moisture patina
+            float wetness = smoothstep(0.45, 0.02, vWorldPos.y);
+            float curbLip = smoothstep(0.20, 0.04, vWorldPos.y) * smoothstep(1.38, 1.56, lx);
+            float patina = noise2D(vec2(zWorld * 0.65, vWorldPos.y * 0.95 + lx * 0.5)) * 0.65
+                         + noise2D(vec2(zWorld * 1.9, vWorldPos.y * 2.4)) * 0.35;
+            float dampStain = smoothstep(1.25, 0.0, vWorldPos.y) * (0.45 + 0.55 * patina);
+            float cornerGrime = (1.0 - vAO) * (0.40 + 0.60 * patina);
+            albedo *= mix(1.0, 0.64, wetness) * mix(1.0, 0.74, curbLip);
+            albedo = mix(albedo, albedo * vec3(0.76, 0.86, 0.84), clamp(dampStain * 0.42 + cornerGrime * 0.35, 0.0, 0.55));
+
+            // Curved-space local light basis (inwardX = +lx, fwdZ = +zArc into -z)
+            vec2 radialOut = normalize(vec2(vWorldPos.x - ARC_RADIUS, vWorldPos.z));
+            vec2 inwardX = -radialOut;
+            vec2 fwdZ = vec2(-radialOut.y, radialOut.x);
+
+            vec3 voidLightDir = normalize(
+              -vec3(inwardX.x, 0.0, inwardX.y) * 0.84 +
+              vec3(0.0, 0.38, 0.0) +
+              vec3(fwdZ.x, 0.0, fwdZ.y) * 0.28
+            );
+            float ndotl = max(dot(N, voidLightDir), 0.0);
+
+            // Smooth analytical archway light shafts & soft pillar shadow pools
+            float zArch = mod(zWorld, BAY_PERIOD) - 1.8;
+            float archBeam = smoothstep(1.52, 0.32, abs(zArch)) * smoothstep(3.25, 1.15, vWorldPos.y);
+            float leftBlend = smoothstep(-1.10, -1.65, lx);
+            float outDot = clamp(dot(N, -vec3(inwardX.x, 0.0, inwardX.y)) * 0.5 + 0.5, 0.10, 1.0);
+            // Invert ceiling & rib lighting gradient: darker/older toward left colonnade, cleaner/lighter toward right wall
+            float isCeilingOrRib = smoothstep(3.30, 3.38, vWorldPos.y) * (1.0 - step(0.5, vMat));
+            float lrContrast = mix(0.55, 1.30, smoothstep(-1.80, 1.80, lx));
+            float archTransmission = mix(
+              mix(0.30, 1.14, archBeam),
+              mix(0.28, 1.04, outDot * (0.45 + 0.55 * archBeam)),
+              leftBlend
+            );
+            archTransmission *= mix(1.0, lrContrast, isCeilingOrRib);
+
+            float ao = vAO;
+            float baseShadow = smoothstep(0.0, 0.65, vWorldPos.y) * 0.35 + 0.65;
+            ao *= mix(1.0, baseShadow, 0.50);
+
+            vec3 voidLightColor = vec3(1.03, 1.08, 1.07);
+            vec3 ambientCool = vec3(0.16, 0.26, 0.25);
+            vec3 bounceWater = vec3(0.08, 0.17, 0.17) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0) * smoothstep(3.8, 0.0, vWorldPos.y);
+
+            // Animated refractive water caustics on lower walls & arches
+            float c1 = sin(zWorld * 3.4 + uTime * 1.15 + lx * 3.8) * cos(lx * 5.8 - uTime * 0.90 + vWorldPos.y * 1.4);
+            float c2 = sin(zWorld * 5.4 - uTime * 0.95 - vWorldPos.y * 2.1) * cos(zWorld * 2.3 + lx * 4.2 + uTime * 0.70);
+            float causticNet = smoothstep(0.18, 0.92, (c1 + c2) * 0.35 + 0.45);
+            float causticHeight = smoothstep(2.55, 0.04, vWorldPos.y) * smoothstep(-0.04, 0.10, vWorldPos.y);
+            vec3 caustics = vec3(0.22, 0.36, 0.35) * causticNet * causticHeight * 0.38 * (0.35 + 0.65 * archTransmission);
+
+            vec3 diffuse = albedo * (
+              (ambientCool + bounceWater) * ao * mix(1.0, lrContrast, isCeilingOrRib) +
+              voidLightColor * ndotl * archTransmission * (0.80 + 0.32 * ao) +
+              caustics
+            );
+
+            // Soft glossy ceramic specular (AO-attenuated, dampened on curb lip)
+            float ndotv = max(dot(N, V), 0.001);
+            float grazingFade = smoothstep(0.05, 0.42, ndotv);
+            vec3 H = normalize(voidLightDir + V);
+            float specPower = mix(36.0, 84.0, wetness);
+            float spec = pow(max(dot(N, H), 0.0001), specPower);
+            float fresnel = pow(max(1.0 - ndotv, 0.0001), 4.2) * grazingFade;
+            float specMask = (0.30 + 0.70 * ao) * mix(1.0, 0.25, curbLip);
+            vec3 specular = vec3(0.76, 0.88, 0.87) * (spec * 0.32 + fresnel * 0.16) * grazingFade * archTransmission * specMask;
+
+            col = diffuse + specular;
+
+            // Smooth analytical volumetric archway mist (skipped in reflection pass to prevent double-fogging water!)
+            if (uIsReflection < 0.5) {
+              float mistNoise = noise2D(vec2(zWorld * 0.26 - uTime * 0.08, vWorldPos.y * 0.55 + lx * 0.35));
+              float leftMist = smoothstep(0.95, -2.35, lx) * smoothstep(2.6, 0.0, vWorldPos.y);
+              float rightMist = smoothstep(0.30, 1.85, lx) * smoothstep(5.0, 18.0, dist) * (0.35 + 0.65 * archBeam);
+              float mistAmt = clamp(
+                (0.16 * leftMist + 0.14 * archBeam * smoothstep(1.4, -1.8, lx) + 0.12 * rightMist) *
+                smoothstep(1.0, 12.0, dist) * (0.65 + 0.55 * mistNoise),
+                0.0, 0.42
+              );
+              col = mix(col, vec3(0.80, 0.89, 0.88), mistAmt);
+            }
+
+            // Exponential atmospheric depth fog (lighter in reflection pass so water stays deep & dark!)
+            float fogDensity = (uIsReflection > 0.5) ? 0.00075 : 0.0019;
+            float fogFactor = 1.0 - exp(-fogDensity * dist * dist);
+            col = mix(col, vec3(0.78, 0.87, 0.86), clamp(fogFactor, 0.0, 1.0));
+          }
+
+          if (uIsReflection < 0.5) {
+            vec2 screenUV = gl_FragCoord.xy / uResolution;
+            float vig = 1.0 - 0.34 * pow(max(length((screenUV - 0.5) * vec2(1.18, 0.92)), 0.0001), 2.15);
+            col *= clamp(vig, 0.38, 1.02);
+            col = acesFilm(col * 0.96);
+            col = mix(col, col * vec3(0.94, 1.01, 1.0), 0.32);
+            float grain = (hash21(gl_FragCoord.xy + fract(uTime) * 137.0) - 0.5) * 0.012;
+            col = clamp(col + grain, 0.0, 1.0);
+          }
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `;
+
+      // 3. Planar Mirror Water Shader (Hardware-accurate reflections, zero waterline dots!)
+      const waterFS = `
+        precision highp float;
+
+        uniform sampler2D uReflTex;
+        uniform vec3 uCamPos;
+        uniform float uTime;
+        uniform float uTravel;
+        uniform vec2 uResolution;
+
+        varying vec3 vWorldPos;
+        varying vec2 vCurved;
+
+        const float ARC_RADIUS = 30.0;
+        const float BAY_PERIOD = 3.6;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.23);
+          return fract(p.x * p.y);
+        }
+
+        float noise2D(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        float waterHeight(vec2 uv, float t, float detailFade) {
+          // Slow, irregular subterranean drift with gentle domain warping (uneasy, never mechanical)
+          vec2 drift = vec2(uv.x, uv.y - t * 0.22);
+          float w1 = noise2D(drift * vec2(0.75, 0.55) + vec2(t * 0.09, -t * 0.14)) - 0.5;
+          float w2 = noise2D(drift * vec2(0.50, 0.85) + vec2(-t * 0.11, t * 0.08)) - 0.5;
+          vec2 p = drift + vec2(w1, w2) * 0.42;
+
+          float h = 0.0;
+          h += sin(p.x * 2.6 + p.y * 1.45 + t * 0.72) * 0.011;
+          h += sin(p.x * 4.3 - p.y * 2.35 + t * 0.98) * 0.007;
+          h += cos(p.x * 1.9 + p.y * 3.45 - t * 0.58) * 0.008;
+          h += (noise2D(p * vec2(1.85, 1.40) + vec2(t * 0.07, -t * 0.24)) - 0.5) * 0.015;
+          h += (noise2D(p * vec2(3.50, 2.90) + vec2(-t * 0.13, -t * 0.38)) - 0.5) * 0.0055 * detailFade;
+          return h;
+        }
+
+        vec3 acesFilm(vec3 x) {
+          return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+        }
+
+        void main() {
+          vec3 toCam = uCamPos - vWorldPos;
+          float dist = length(toCam);
+          vec3 V = toCam / max(dist, 0.0001);
+
+          float lx = vCurved.x;
+          float zWorld = vCurved.y + uTravel;
+          float detailFade = smoothstep(18.0, 3.0, dist);
+
+          // Analytical water wave gradient
+          float e = 0.04;
+          vec2 wuv = vec2(lx, zWorld);
+          float h0 = waterHeight(wuv, uTime, detailFade);
+          float hx = waterHeight(wuv + vec2(e, 0.0), uTime, detailFade);
+          float hz = waterHeight(wuv + vec2(0.0, e), uTime, detailFade);
+
+          float distFade = 1.0 / (1.0 + dist * 0.055);
+          float gx = (h0 - hx) / e * distFade;
+          float gz = (h0 - hz) / e * distFade;
+
+          vec2 radialOut = normalize(vec2(vWorldPos.x - ARC_RADIUS, vWorldPos.z));
+          vec2 inwardX = -radialOut;
+          vec2 fwdZ = vec2(-radialOut.y, radialOut.x);
+          vec3 N = normalize(
+            vec3(inwardX.x, 0.0, inwardX.y) * gx * 0.18 +
+            vec3(0.0, 1.0, 0.0) +
+            vec3(fwdZ.x, 0.0, fwdZ.y) * gz * 0.18
+          );
+
+          // Sample planar mirror reflection with deep, dramatic organic liquid-glass warping
+          vec2 screenUV = gl_FragCoord.xy / uResolution;
+          float edgeDamp = smoothstep(-1.33, -0.90, lx) * smoothstep(1.45, 1.08, lx);
+          float nearBoost = mix(0.55, 1.85, smoothstep(22.0, 2.0, dist));
+          vec2 distort = vec2(gx * 0.125 + gz * 0.045, gz * 0.095) * nearBoost * (0.18 + 0.82 * edgeDamp);
+          vec2 reflUV = clamp(vec2(screenUV.x, 1.0 - screenUV.y) + distort, vec2(0.002), vec2(0.998));
+          vec3 reflColor = texture2D(uReflTex, reflUV).rgb;
+
+          // Deep dark abyssal-teal water body + rich contrast against mirrored arches
+          float rippleShade = smoothstep(-0.016, 0.018, h0);
+          vec3 deepWater = mix(vec3(0.003, 0.015, 0.018), vec3(0.020, 0.072, 0.078), rippleShade);
+          float curbAO = smoothstep(-1.34, -0.72, lx) * smoothstep(1.46, 0.94, lx);
+          deepWater *= mix(0.20, 1.0, curbAO);
+
+          float zArch = mod(zWorld, BAY_PERIOD) - 1.8;
+          float archLight = smoothstep(1.55, 0.35, abs(zArch));
+          deepWater += vec3(0.009, 0.036, 0.038) * archLight * curbAO;
+
+          float ndotv = max(dot(N, V), 0.04);
+          float fresnel = clamp(0.10 + 0.82 * pow(max(1.0 - ndotv, 0.0001), 2.8), 0.0, 0.90);
+
+          vec3 col = mix(deepWater, reflColor * 0.78, fresnel * mix(0.38, 1.0, curbAO));
+
+          // Soft glassy specular catchlight on undulating wave crests
+          vec3 lightDir = normalize(
+            -vec3(inwardX.x, 0.0, inwardX.y) * 0.82 +
+            vec3(0.0, 0.42, 0.0) +
+            vec3(fwdZ.x, 0.0, fwdZ.y) * 0.35
+          );
+          vec3 H = normalize(lightDir + V);
+          float glint = pow(max(dot(N, H), 0.0001), 64.0) * (0.35 + 0.65 * archLight) * exp(-dist * 0.075) * edgeDamp;
+          col += vec3(0.78, 0.90, 0.89) * glint * 0.22;
+
+          // Subtle creeping mist only further down the canal (keeps foreground water deep & glassy)
+          float mistNoise = noise2D(vec2(zWorld * 0.32 - uTime * 0.07, lx * 0.55));
+          float leftMist = smoothstep(0.55, -1.32, lx) * smoothstep(4.5, 16.0, dist);
+          col = mix(col, vec3(0.78, 0.87, 0.86), clamp(leftMist * (0.12 + 0.12 * mistNoise), 0.0, 0.24));
+
+          // Exponential atmospheric depth fog
+          float fogFactor = 1.0 - exp(-0.0019 * dist * dist);
+          col = mix(col, vec3(0.78, 0.87, 0.86), clamp(fogFactor, 0.0, 1.0));
+
+          // Cinematic lens vignette + ACES filmic grading + 35mm grain
+          float vig = 1.0 - 0.34 * pow(max(length((screenUV - 0.5) * vec2(1.18, 0.92)), 0.0001), 2.15);
+          col *= clamp(vig, 0.38, 1.02);
+          col = acesFilm(col * 0.96);
+          col = mix(col, col * vec3(0.94, 1.01, 1.0), 0.32);
+          float grain = (hash21(gl_FragCoord.xy + fract(uTime) * 137.0) - 0.5) * 0.012;
+          col = clamp(col + grain, 0.0, 1.0);
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `;
+
+      // 4. Kagemusha-Inspired Volumetric God-Ray Shader (Additive, feathered, drifting mist)
+      const beamFS = `
+        precision highp float;
+
+        uniform vec3 uCamPos;
+        uniform float uTime;
+        uniform float uTravel;
+
+        varying vec3 vWorldPos;
+        varying vec3 vNormal;
+        varying vec2 vUv;
+        varying vec2 vCurved;
+
+        const float BAY_PERIOD = 3.6;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.23);
+          return fract(p.x * p.y);
+        }
+
+        float noise2D(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        void main() {
+          vec3 toCam = uCamPos - vWorldPos;
+          float dist = length(toCam);
+          vec3 V = toCam / max(dist, 0.0001);
+          vec3 N = normalize(vNormal);
+
+          // Ultra-soft organic edge feathering so the volumetric beam blends seamlessly into mist
+          float edgeX = pow(max(sin(vUv.x * 3.14159265), 0.0), 1.6);
+          float edgeY = smoothstep(0.0, 0.30, vUv.y) * smoothstep(1.0, 0.12, vUv.y);
+
+          // Smooth view-angle attenuation
+          float viewFade = pow(max(abs(dot(N, V)), 0.0001), 0.9);
+
+          // Fade smoothly when very close to camera or deep in far fog
+          float distFade = smoothstep(1.8, 5.5, dist) * exp(-0.0020 * dist * dist);
+
+          // Organic multi-scale drifting mist turbulence inside the light shaft
+          float zWorld = vCurved.y + floor(uTravel / BAY_PERIOD) * BAY_PERIOD;
+          float wisp = noise2D(vec2(zWorld * 0.42 - uTime * 0.07, vWorldPos.y * 0.72 - uTime * 0.04)) * 0.60
+                     + noise2D(vec2(zWorld * 1.15 + uTime * 0.04, vUv.x * 2.4 + vWorldPos.y * 0.5)) * 0.40;
+
+          float intensity = edgeX * edgeY * viewFade * distFade * (0.45 + 0.75 * wisp) * 0.068;
+          vec3 beamColor = mix(vec3(0.72, 0.85, 0.84), vec3(0.92, 0.98, 0.97), 1.0 - vUv.y);
+
+          gl_FragColor = vec4(beamColor * intensity, 1.0);
+        }
+      `;
+
+      // ======================================================================
+      // Compile & Link Programs
+      // ======================================================================
+      function compileShader(type, src) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+          console.error("Shader error:", gl.getShaderInfoLog(s));
+          gl.deleteShader(s);
+          return null;
+        }
+        return s;
+      }
+
+      function createProgram(vsSrc, fsSrc) {
+        const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+        const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+        if (!vs || !fs) return null;
+        const p = gl.createProgram();
+        gl.attachShader(p, vs);
+        gl.attachShader(p, fs);
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+          console.error("Program link error:", gl.getProgramInfoLog(p));
+          gl.deleteProgram(p);
+          return null;
+        }
+        return p;
+      }
+
+      const skyProg = createProgram(skyVS, skyFS);
+      const solidProg = createProgram(solidVS, solidFS);
+      const waterProg = createProgram(solidVS, waterFS);
+      const beamProg = createProgram(solidVS, beamFS);
+      if (!skyProg || !solidProg || !waterProg || !beamProg) {
+        fallback.textContent = "Failed to initialize WebGL shaders.";
+        fallback.style.display = "grid";
+        return;
+      }
+
+      const skyLoc = {
+        aPos: gl.getAttribLocation(skyProg, "aPos"),
+        uCamFwd: gl.getUniformLocation(skyProg, "uCamFwd"),
+        uCamRight: gl.getUniformLocation(skyProg, "uCamRight"),
+        uCamUp: gl.getUniformLocation(skyProg, "uCamUp"),
+        uTanHalfFov: gl.getUniformLocation(skyProg, "uTanHalfFov"),
+        uAspect: gl.getUniformLocation(skyProg, "uAspect"),
+        uTime: gl.getUniformLocation(skyProg, "uTime"),
+        uFlipY: gl.getUniformLocation(skyProg, "uFlipY")
+      };
+
+      const solidLoc = {
+        aPos: gl.getAttribLocation(solidProg, "aPos"),
+        aNormal: gl.getAttribLocation(solidProg, "aNormal"),
+        aUv: gl.getAttribLocation(solidProg, "aUv"),
+        aCurved: gl.getAttribLocation(solidProg, "aCurved"),
+        aAO: gl.getAttribLocation(solidProg, "aAO"),
+        aMat: gl.getAttribLocation(solidProg, "aMat"),
+        uModel: gl.getUniformLocation(solidProg, "uModel"),
+        uViewProj: gl.getUniformLocation(solidProg, "uViewProj"),
+        uTileLight: gl.getUniformLocation(solidProg, "uTileLight"),
+        uTileDark: gl.getUniformLocation(solidProg, "uTileDark"),
+        uCamPos: gl.getUniformLocation(solidProg, "uCamPos"),
+        uTime: gl.getUniformLocation(solidProg, "uTime"),
+        uTravel: gl.getUniformLocation(solidProg, "uTravel"),
+        uClipY: gl.getUniformLocation(solidProg, "uClipY"),
+        uIsReflection: gl.getUniformLocation(solidProg, "uIsReflection"),
+        uResolution: gl.getUniformLocation(solidProg, "uResolution")
+      };
+
+      const waterLoc = {
+        aPos: gl.getAttribLocation(waterProg, "aPos"),
+        aNormal: gl.getAttribLocation(waterProg, "aNormal"),
+        aUv: gl.getAttribLocation(waterProg, "aUv"),
+        aCurved: gl.getAttribLocation(waterProg, "aCurved"),
+        aAO: gl.getAttribLocation(waterProg, "aAO"),
+        aMat: gl.getAttribLocation(waterProg, "aMat"),
+        uModel: gl.getUniformLocation(waterProg, "uModel"),
+        uViewProj: gl.getUniformLocation(waterProg, "uViewProj"),
+        uReflTex: gl.getUniformLocation(waterProg, "uReflTex"),
+        uCamPos: gl.getUniformLocation(waterProg, "uCamPos"),
+        uTime: gl.getUniformLocation(waterProg, "uTime"),
+        uTravel: gl.getUniformLocation(waterProg, "uTravel"),
+        uResolution: gl.getUniformLocation(waterProg, "uResolution")
+      };
+
+      const beamLoc = {
+        aPos: gl.getAttribLocation(beamProg, "aPos"),
+        aNormal: gl.getAttribLocation(beamProg, "aNormal"),
+        aUv: gl.getAttribLocation(beamProg, "aUv"),
+        aCurved: gl.getAttribLocation(beamProg, "aCurved"),
+        aAO: gl.getAttribLocation(beamProg, "aAO"),
+        aMat: gl.getAttribLocation(beamProg, "aMat"),
+        uModel: gl.getUniformLocation(beamProg, "uModel"),
+        uViewProj: gl.getUniformLocation(beamProg, "uViewProj"),
+        uCamPos: gl.getUniformLocation(beamProg, "uCamPos"),
+        uTime: gl.getUniformLocation(beamProg, "uTime"),
+        uTravel: gl.getUniformLocation(beamProg, "uTravel")
+      };
+
+      // ======================================================================
+      // Build Static GPU Assets (Once at Startup!)
+      // ======================================================================
+      const skyQuadBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, skyQuadBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+
+      const corridorMesh = buildCorridorMesh();
+      const megalithMesh = buildMegalithMesh();
+      const waterMesh = buildWaterMesh();
+      const lightShaftsMesh = buildLightShaftsMesh();
+      const tileLightTex = createCeramicTileTexture(false);
+      const tileDarkTex = createCeramicTileTexture(true);
+
+      // Planar Reflection FBO (0.5x screen res with depth renderbuffer — super fast!)
+      const reflFBO = gl.createFramebuffer();
+      const reflTex = gl.createTexture();
+      const reflDepth = gl.createRenderbuffer();
+      let reflW = 1;
+      let reflH = 1;
+
+      gl.bindTexture(gl.TEXTURE_2D, reflTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+        canvas.width = Math.max(1, Math.floor(window.innerWidth * dpr));
+        canvas.height = Math.max(1, Math.floor(window.innerHeight * dpr));
+
+        reflW = Math.max(512, Math.floor(canvas.width * 0.85));
+        reflH = Math.max(288, Math.floor(canvas.height * 0.85));
+
+        gl.bindTexture(gl.TEXTURE_2D, reflTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, reflW, reflH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+
+        gl.bindRenderbuffer(gl.RENDERBUFFER, reflDepth);
+        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, reflW, reflH);
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, reflFBO);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, reflTex, 0);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, reflDepth);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+
+      function bindMeshAttribs(mesh, loc) {
+        const stride = 12 * 4;
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
+        if (loc.aPos >= 0) { gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, stride, 0); }
+        if (loc.aNormal >= 0) { gl.enableVertexAttribArray(loc.aNormal); gl.vertexAttribPointer(loc.aNormal, 3, gl.FLOAT, false, stride, 12); }
+        if (loc.aUv >= 0) { gl.enableVertexAttribArray(loc.aUv); gl.vertexAttribPointer(loc.aUv, 2, gl.FLOAT, false, stride, 24); }
+        if (loc.aCurved >= 0) { gl.enableVertexAttribArray(loc.aCurved); gl.vertexAttribPointer(loc.aCurved, 2, gl.FLOAT, false, stride, 32); }
+        if (loc.aAO >= 0) { gl.enableVertexAttribArray(loc.aAO); gl.vertexAttribPointer(loc.aAO, 1, gl.FLOAT, false, stride, 40); }
+        if (loc.aMat >= 0) { gl.enableVertexAttribArray(loc.aMat); gl.vertexAttribPointer(loc.aMat, 1, gl.FLOAT, false, stride, 44); }
+      }
+
+      function disableMeshAttribs(loc) {
+        if (loc.aPos >= 0) gl.disableVertexAttribArray(loc.aPos);
+        if (loc.aNormal >= 0) gl.disableVertexAttribArray(loc.aNormal);
+        if (loc.aUv >= 0) gl.disableVertexAttribArray(loc.aUv);
+        if (loc.aCurved >= 0) gl.disableVertexAttribArray(loc.aCurved);
+        if (loc.aAO >= 0) gl.disableVertexAttribArray(loc.aAO);
+        if (loc.aMat >= 0) gl.disableVertexAttribArray(loc.aMat);
+      }
+
+      // ======================================================================
+      // Camera Controls & Ambient Audio
+      // ======================================================================
+      let travel = 0.0;
+      const driftSpeed = 0.30;
+
+      let targetLookX = 0.0;
+      let targetLookY = 0.0;
+      let lookX = 0.0;
+      let lookY = 0.0;
+      let isDragging = false;
+      let prevX = 0;
+      let prevY = 0;
+
+      canvas.addEventListener("pointerdown", (e) => {
+        isDragging = true;
+        prevX = e.clientX;
+        prevY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevX;
+        const dy = e.clientY - prevY;
+        prevX = e.clientX;
+        prevY = e.clientY;
+
+        targetLookX = Math.max(-0.55, Math.min(0.65, targetLookX - dx * 0.0022));
+        targetLookY = Math.max(-0.42, Math.min(0.45, targetLookY + dy * 0.0022));
+      });
+
+      const endDrag = (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        if (e && e.pointerId !== undefined && canvas.hasPointerCapture(e.pointerId)) {
+          canvas.releasePointerCapture(e.pointerId);
+        }
+      };
+      canvas.addEventListener("pointerup", endDrag);
+      canvas.addEventListener("pointercancel", endDrag);
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "KeyR") {
+          targetLookX = 0.0;
+          targetLookY = 0.0;
+        } else if (e.code === "KeyM") {
+          toggleAudio();
+        }
+      });
+
+      const audio = document.getElementById("ambient-audio");
+      const audioBtn = document.getElementById("audio-toggle");
+      const audioIcon = document.getElementById("audio-icon");
+      const audioLabel = document.getElementById("audio-label");
+      const audioPrompt = document.getElementById("audio-prompt");
+      const TARGET_VOLUME = 0.55;
+      let audioFadeRaf = 0;
+      let hideUiTimer = 0;
+      let userMuted = false;
+
+      function showToggleTemporarily() {
+        audioBtn.classList.add("visible");
+        clearTimeout(hideUiTimer);
+        hideUiTimer = setTimeout(() => {
+          audioBtn.classList.remove("visible");
+        }, 2800);
+      }
+
+      function updateAudioUI(playing) {
+        audioBtn.setAttribute("aria-pressed", playing ? "true" : "false");
+        audioLabel.textContent = playing ? "Sound" : "Muted";
+        audioIcon.innerHTML = playing
+          ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>'
+          : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>';
+        if (playing) {
+          audioPrompt.classList.remove("visible");
+        }
+        showToggleTemporarily();
+      }
+
+      function fadeAudioTo(target, durationMs, onDone) {
+        cancelAnimationFrame(audioFadeRaf);
+        const startVol = audio.volume;
+        const startTime = performance.now();
+        function step(now) {
+          const p = Math.min(1, (now - startTime) / durationMs);
+          audio.volume = Math.max(0, Math.min(1, startVol + (target - startVol) * p));
+          if (p < 1) {
+            audioFadeRaf = requestAnimationFrame(step);
+          } else if (onDone) {
+            onDone();
+          }
+        }
+        audioFadeRaf = requestAnimationFrame(step);
+      }
+
+      function startAudio() {
+        if (!audio || userMuted) return;
+        audio.volume = 0.0;
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.then === "function") {
+          playPromise.then(() => {
+            updateAudioUI(true);
+            fadeAudioTo(TARGET_VOLUME, 1400);
+          }).catch(() => {
+            updateAudioUI(false);
+            requestAnimationFrame(() => audioPrompt.classList.add("visible"));
+          });
+        }
+      }
+
+      function toggleAudio() {
+        if (!audio) return;
+        if (audio.paused) {
+          userMuted = false;
+          startAudio();
+        } else {
+          userMuted = true;
+          audioPrompt.classList.remove("visible");
+          updateAudioUI(false);
+          fadeAudioTo(0.0, 350, () => audio.pause());
+        }
+      }
+
+      audioBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
+      audioBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleAudio();
+      });
+      window.addEventListener("pointermove", showToggleTemporarily, { passive: true });
+
+      startAudio();
+      const unlockOnInteract = () => {
+        if (!userMuted && audio.paused) {
+          startAudio();
+        }
+        window.removeEventListener("pointerdown", unlockOnInteract);
+        window.removeEventListener("keydown", unlockOnInteract);
+      };
+      window.addEventListener("pointerdown", unlockOnInteract, { passive: true });
+      window.addEventListener("keydown", unlockOnInteract, { passive: true });
+
+      // ======================================================================
+      // Render Loop (2 ultra-fast hardware-rasterized passes, 60fps+)
+      // ======================================================================
+      const identityMat = new Float32Array([
+        1, 0, 0, 0,
+        0, 1, 0, 0,
+        0, 0, 1, 0,
+        0, 0, 0, 1
+      ]);
+
+      function renderScenePass(camPos, camFwd, camRight, camUp, viewProj, corridorModel, megaModel, w, h, elapsed, isReflection) {
+        gl.viewport(0, 0, w, h);
+        gl.clearColor(0.76, 0.85, 0.84, 1.0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+        // 1. Sky backdrop (no depth write)
+        gl.disable(gl.DEPTH_TEST);
+        gl.depthMask(false);
+        gl.useProgram(skyProg);
+        gl.bindBuffer(gl.ARRAY_BUFFER, skyQuadBuf);
+        gl.enableVertexAttribArray(skyLoc.aPos);
+        gl.vertexAttribPointer(skyLoc.aPos, 2, gl.FLOAT, false, 0, 0);
+        gl.uniform3fv(skyLoc.uCamFwd, camFwd);
+        gl.uniform3fv(skyLoc.uCamRight, camRight);
+        gl.uniform3fv(skyLoc.uCamUp, camUp);
+        gl.uniform1f(skyLoc.uTanHalfFov, 1.0 / 2.30); // matches FOCAL_LEN = 1.15 on half-height 0.5
+        gl.uniform1f(skyLoc.uAspect, w / h);
+        gl.uniform1f(skyLoc.uTime, elapsed);
+        gl.uniform1f(skyLoc.uFlipY, isReflection ? -1.0 : 1.0);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+        gl.disableVertexAttribArray(skyLoc.aPos);
+
+        // 2. Solid geometry (hardware depth test)
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthMask(true);
+        gl.disable(gl.CULL_FACE);
+
+        gl.useProgram(solidProg);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, tileLightTex);
+        gl.uniform1i(solidLoc.uTileLight, 0);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, tileDarkTex);
+        gl.uniform1i(solidLoc.uTileDark, 1);
+
+        gl.uniformMatrix4fv(solidLoc.uViewProj, false, viewProj);
+        gl.uniform3fv(solidLoc.uCamPos, camPos);
+        gl.uniform1f(solidLoc.uTime, elapsed);
+        gl.uniform1f(solidLoc.uTravel, travel);
+        gl.uniform1f(solidLoc.uClipY, isReflection ? 1.0 : 0.0);
+        gl.uniform1f(solidLoc.uIsReflection, isReflection ? 1.0 : 0.0);
+        gl.uniform2f(solidLoc.uResolution, w, h);
+
+        // Draw grounded brutalist megastructure
+        gl.uniformMatrix4fv(solidLoc.uModel, false, megaModel);
+        bindMeshAttribs(megalithMesh, solidLoc);
+        gl.drawArrays(gl.TRIANGLES, 0, megalithMesh.count);
+
+        // Draw curved corridor
+        gl.uniformMatrix4fv(solidLoc.uModel, false, corridorModel);
+        bindMeshAttribs(corridorMesh, solidLoc);
+        gl.drawArrays(gl.TRIANGLES, 0, corridorMesh.count);
+        disableMeshAttribs(solidLoc);
+      }
+
+      let rafId = 0;
+      let lastTime = performance.now();
+
+      function render(now) {
+        rafId = requestAnimationFrame(render);
+
+        const dt = Math.min((now - lastTime) * 0.001, 0.05);
+        lastTime = now;
+        const elapsed = now * 0.001;
+
+        travel = (travel + driftSpeed * dt) % 216.0;
+
+        if (!isDragging) {
+          targetLookX *= Math.pow(0.45, dt);
+          targetLookY *= Math.pow(0.45, dt);
+        }
+        lookX += (targetLookX - lookX) * Math.min(1.0, dt * 7.0);
+        lookY += (targetLookY - lookY) * Math.min(1.0, dt * 7.0);
+
+        const camPos = [
+          0.18 + Math.cos(travel * 0.7) * 0.008,
+          1.26 + Math.sin(travel * 1.4) * 0.009,
+          0.0
+        ];
+        const yaw = 0.20 + lookX;
+        const pitch = -0.025 + lookY;
+
+        const fwd = [Math.sin(yaw), Math.sin(pitch), -Math.cos(yaw)];
+        const fl = Math.hypot(fwd[0], fwd[1], fwd[2]);
+        fwd[0] /= fl; fwd[1] /= fl; fwd[2] /= fl;
+
+        // Right-handed camera basis: right = normalize(cross(fwd, up))
+        const right = [-fwd[2], 0, fwd[0]];
+        const rl = Math.hypot(right[0], right[2]);
+        right[0] /= rl; right[2] /= rl;
+        const up = [
+          right[1] * fwd[2] - right[2] * fwd[1],
+          right[2] * fwd[0] - right[0] * fwd[2],
+          right[0] * fwd[1] - right[1] * fwd[0]
+        ];
+
+        const aspect = canvas.width / canvas.height;
+        const fovY = 2.0 * Math.atan(0.5 / 1.15); // exact match to FOCAL_LEN = 1.15
+        const proj = mat4Perspective(fovY, aspect, 0.08, 120.0);
+
+        const target = [camPos[0] + fwd[0], camPos[1] + fwd[1], camPos[2] + fwd[2]];
+        const view = mat4LookAt(camPos, target, [0, 1, 0]);
+        const viewProj = mat4Multiply(proj, view);
+
+        // Seamless infinite arc rotation
+        const corridorAngle = -(travel % BAY_PERIOD) / ARC_RADIUS;
+        const megaAngle = -(travel % MEGA_PERIOD) / ARC_RADIUS;
+        const corridorModel = mat4RotateAroundArc(corridorAngle);
+        const megaModel = mat4RotateAroundArc(megaAngle);
+
+        // --- Pass 1: Planar Mirror Reflection (mirrored camera across y = 0) ---
+        const reflCam = [camPos[0], -camPos[1], camPos[2]];
+        const reflFwd = [fwd[0], -fwd[1], fwd[2]];
+        const reflTarget = [reflCam[0] + reflFwd[0], reflCam[1] + reflFwd[1], reflCam[2] + reflFwd[2]];
+        const reflView = mat4LookAt(reflCam, reflTarget, [0, 1, 0]);
+        const reflViewProj = mat4Multiply(proj, reflView);
+
+        // Compute mirrored camera basis for sky backdrop
+        const reflUp = [
+          right[1] * reflFwd[2] - right[2] * reflFwd[1],
+          right[2] * reflFwd[0] - right[0] * reflFwd[2],
+          right[0] * reflFwd[1] - right[1] * reflFwd[0]
+        ];
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, reflFBO);
+        renderScenePass(reflCam, reflFwd, right, reflUp, reflViewProj, corridorModel, megaModel, reflW, reflH, elapsed, true);
+
+        // --- Pass 2: Main Native MSAA Scene + Planar Mirror Water ---
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        renderScenePass(camPos, fwd, right, up, viewProj, corridorModel, megaModel, canvas.width, canvas.height, elapsed, false);
+
+        // Draw canal water with planar reflection
+        gl.useProgram(waterProg);
+        gl.disable(gl.CULL_FACE);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, reflTex);
+        gl.uniform1i(waterLoc.uReflTex, 0);
+        gl.uniformMatrix4fv(waterLoc.uModel, false, identityMat);
+        gl.uniformMatrix4fv(waterLoc.uViewProj, false, viewProj);
+        gl.uniform3fv(waterLoc.uCamPos, camPos);
+        gl.uniform1f(waterLoc.uTime, elapsed);
+        gl.uniform1f(waterLoc.uTravel, travel);
+        gl.uniform2f(waterLoc.uResolution, canvas.width, canvas.height);
+
+        bindMeshAttribs(waterMesh, waterLoc);
+        gl.drawArrays(gl.TRIANGLES, 0, waterMesh.count);
+        disableMeshAttribs(waterLoc);
+
+        // --- Pass 3: Kagemusha-Inspired Volumetric Light Shafts (Additive, depth-tested, no depth write) ---
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.depthMask(false);
+        gl.useProgram(beamProg);
+        gl.uniformMatrix4fv(beamLoc.uModel, false, corridorModel);
+        gl.uniformMatrix4fv(beamLoc.uViewProj, false, viewProj);
+        gl.uniform3fv(beamLoc.uCamPos, camPos);
+        gl.uniform1f(beamLoc.uTime, elapsed);
+        gl.uniform1f(beamLoc.uTravel, travel);
+        bindMeshAttribs(lightShaftsMesh, beamLoc);
+        gl.drawArrays(gl.TRIANGLES, 0, lightShaftsMesh.count);
+        disableMeshAttribs(beamLoc);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        } else if (!rafId) {
+          lastTime = performance.now();
+          rafId = requestAnimationFrame(render);
+        }
+      });
+
+      canvas.addEventListener("webglcontextlost", (e) => {
+        e.preventDefault();
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      });
+
+      canvas.addEventListener("webglcontextrestored", () => {
+        window.location.reload();
+      });
+
+      rafId = requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>
